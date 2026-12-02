@@ -1,4 +1,4 @@
-import { h, download, pickFile } from './dom.js';
+import { h, download, pickFile, confirmDialog } from './dom.js';
 import { load, save, prune, exportSetup, importSetup } from './state.js';
 import { renderParticipants } from './ui/participants.js';
 import { renderKnows } from './ui/knows.js';
@@ -58,8 +58,8 @@ document.getElementById('btn-import').addEventListener('click', async () => {
   const text = await pickFile(); if (!text) return;
   try { state = importSetup(state, text); prune(state); save(state); render(); ctx.toast('Setup imported.'); } catch (e) { ctx.toast(`Import failed: ${e.message}`, true); }
 });
-document.getElementById('btn-reset').addEventListener('click', () => {
-  if (!confirm('Clear everything and start over?')) return;
+document.getElementById('btn-reset').addEventListener('click', async () => {
+  if (!(await confirmDialog('This clears all participants, rules and results. Your email settings are kept.', { title: 'Start over?', okLabel: 'Clear everything', danger: true }))) return;
   const { scriptUrl, secret } = state.settings;
   localStorage.removeItem('secret-santa-picker-v1');
   state = load(); state.settings.scriptUrl = scriptUrl; state.settings.secret = secret; save(state); tab = 0; render();

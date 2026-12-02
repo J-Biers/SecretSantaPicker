@@ -1,9 +1,13 @@
-import { h, download } from '../dom.js';
+import { h, download, confirmDialog, promptDialog } from '../dom.js';
 import { generate } from '../matcher.js';
 import { exportResults } from '../state.js';
 import { buildAssignments, send } from '../email.js';
 
 let revealed = false;
+let armed = false; // first click on Reveal arms the button; second click confirms
+let armTimer = null;
+
+function disarm() { armed = false; clearTimeout(armTimer); }
 
 export function renderDraw(root, ctx) {
   const { state } = ctx;
@@ -11,6 +15,7 @@ export function renderDraw(root, ctx) {
   const has = !!state.result;
 
   const run = () => {
+    disarm();
     const r = generate(state);
     if (!r.ok) { state.result = null; revealed = false; ctx.commit(); ctx.rerender(); return ctx.toast(r.error, true); }
     state.result = r.result; revealed = false; ctx.commit(); ctx.rerender();
@@ -23,7 +28,7 @@ export function renderDraw(root, ctx) {
     const { assignments, skipped } = buildAssignments(state);
     if (!assignments.length) return setStatus('Nobody has an email address.', 'bad');
     const n = assignments.reduce((s, a) => s + a.to.length, 0);
-    if (!confirm(`Send ${n} email(s)? This tells each person who they are buying for.`)) return;
+    if (!(await confirmDialog(`Send ${n} email(s)? This tells each person who they are buying for.`, { title: 'Send emails?', okLabel: 'Send' }))) return;
     setStatus('Sending…');
     try {
       const res = await send(state, { assignments });
@@ -48,7 +53,7 @@ export function renderDraw(root, ctx) {
         h('p', {}, 'Shh — keep it a secret! 🤫')),
       h('div', { class: 'btn-row' },
         h('button', { class: 'ghost', onclick: async () => {
-          const to = prompt('Send a sample email to which address?'); if (!to) return;
+          const to = await promptDialog('Send a sample email to which address?', { title: 'Test email', type: 'email', okLabel: 'Send test', placeholder: 'you@example.com' }); if (!to) return;
           try { await send(state, { assignments: [{ giver: 'Sample Giver', isGroup: false, to: [{ name: 'You', email: to }], receiver: 'Sample Giftee', receiverIsGroup: false, wishlists: [{ name: 'Sample Giftee', url: 'https://example.com' }] }] }); ctx.toast('Test email sent.'); }
           catch (e) { ctx.toast(e.message, true); }
         } }, 'Send test to me'),
@@ -72,10 +77,15 @@ export function renderDraw(root, ctx) {
       h('p', { class: 'muted' }, `${state.participants.length} participants. Rules: knows grid${state.options.noReciprocal ? ', no reciprocal' : ''}${state.options.singleChain ? ', single chain' : ''}${state.options.avoidLastYear && state.lastYear.length ? ', avoid last year' : ''}${state.exclusions.length ? `, ${state.exclusions.length} exclusion(s)` : ''}.`),
       h('div', { class: 'btn-row' },
         h('button', { class: 'primary big', onclick: run }, has ? '🔄 Regenerate' : '🎲 Generate matches'),
-        has ? h('button', { class: 'ghost', onclick: () => {
+        has ? h('button', { class: armed ? 'primary' : 'ghost', onclick: () => {
           if (revealed) { revealed = false; return ctx.rerender(); }
-          if (confirm('Reveal every match? If you are playing too, you will see who has you!')) { revealed = true; ctx.rerender(); }
-        } }, revealed ? 'Hide results' : '👀 Reveal all') : null)),
+          if (!armed) {
+            armed = true;
+            armTimer = setTimeout(() => { armed = false; ctx.rerender(); }, 5000);
+            return ctx.rerender();
+          }
+          disarm(); revealed = true; ctx.rerender();
+        } }, revealed ? 'Hide results' : armed ? '⚠ Click again — you’ll see your own match!' : '👀 Reveal all') : null)),
     results,
     has ? h('div', { class: 'card inner' },
       h('h3', {}, 'Share the results'),

@@ -1,4 +1,4 @@
-import { h } from '../dom.js';
+import { h, confirmDialog } from '../dom.js';
 import { uid } from '../state.js';
 
 export function renderParticipants(root, ctx) {
@@ -27,8 +27,8 @@ export function renderParticipants(root, ctx) {
     const a = state.participants; [a[i], a[i + d]] = [a[i + d], a[i]];
     state.result = null; ctx.commit(); ctx.rerender();
   };
-  const remove = (p) => {
-    if (!confirm(`Remove ${p.name}?`)) return;
+  const remove = async (p) => {
+    if (!(await confirmDialog(`Remove ${p.name}? Their connections and any current matches are cleared too.`, { title: 'Remove participant', okLabel: 'Remove', danger: true }))) return;
     state.participants = state.participants.filter((x) => x.id !== p.id);
     ctx.commit(); ctx.rerender();
   };

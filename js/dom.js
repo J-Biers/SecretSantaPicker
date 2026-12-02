@@ -27,3 +27,33 @@ export function pickFile() {
     inp.click();
   });
 }
+
+function modal(title, bodyNodes, buildButtons) {
+  return new Promise((resolve) => {
+    let result = null;
+    const dlg = h('dialog', { class: 'modal' }, h('h3', {}, title), ...bodyNodes);
+    const finish = (v) => { result = v; dlg.close(); };
+    dlg.append(h('div', { class: 'btn-row' }, ...buildButtons(finish)));
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(result); }); // Esc resolves with null
+    document.body.append(dlg);
+    dlg.showModal();
+  });
+}
+
+/** In-app replacement for confirm(). Resolves true/false. */
+export function confirmDialog(message, { title = 'Are you sure?', okLabel = 'Yes', danger = false } = {}) {
+  return modal(title, [h('p', {}, message)], (finish) => [
+    h('button', { class: 'primary', onclick: () => finish(true) }, okLabel),
+    h('button', { class: 'ghost', autofocus: true, onclick: () => finish(false) }, 'Cancel'),
+  ]).then((v) => v === true);
+}
+
+/** In-app replacement for prompt(). Resolves the trimmed string, or null if cancelled/empty. */
+export function promptDialog(message, { title = 'Enter a value', type = 'text', okLabel = 'OK', placeholder = '' } = {}) {
+  const input = h('input', { type, placeholder, required: true, autofocus: true });
+  return modal(title, [h('p', {}, message), input], (finish) => {
+    const ok = () => { if (input.checkValidity() && input.value.trim()) finish(input.value.trim()); else input.reportValidity(); };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    return [h('button', { class: 'primary', onclick: ok }, okLabel), h('button', { class: 'ghost', onclick: () => finish(null) }, 'Cancel')];
+  });
+}
