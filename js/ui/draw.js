@@ -1,4 +1,5 @@
-import { h, download, confirmDialog, promptDialog } from '../dom.js';
+import { h, download, downloadBlob, confirmDialog, promptDialog } from '../dom.js';
+import { memberSummary, resultsToPng } from '../resultsImage.js';
 import { generate } from '../matcher.js';
 import { exportResults } from '../state.js';
 import { buildAssignments, send } from '../email.js';
@@ -66,8 +67,18 @@ export function renderDraw(root, ctx) {
     if (!revealed) {
       results.append(h('p', { class: 'ready' }, `✓ Matches ready for ${state.result.length} participants — hidden so you don’t spoil your own surprise.`));
     } else {
-      results.append(h('table', { class: 'results' }, h('tbody', {}, state.result.map((m) =>
-        h('tr', {}, h('td', {}, name(m.giverId)), h('td', { class: 'arrow' }, '🎁 →'), h('td', {}, name(m.receiverId)))))));
+      const cell = (id) => {
+        const p = state.participants.find((x) => x.id === id);
+        const sum = memberSummary(p);
+        return h('td', {}, h('div', {}, p?.name ?? '?'), sum ? h('div', { class: 'muted small' }, sum) : null);
+      };
+      results.append(
+        h('table', { class: 'results' }, h('tbody', {}, state.result.map((m) =>
+          h('tr', {}, cell(m.giverId), h('td', { class: 'arrow' }, '🎁 →'), cell(m.receiverId))))),
+        h('div', { class: 'btn-row' }, h('button', { class: 'ghost', onclick: async () => {
+          try { downloadBlob(`secret-santa-${new Date().getFullYear()}-matches.png`, await resultsToPng(state)); }
+          catch (e) { ctx.toast(e.message, true); }
+        } }, '🖼 Download as image')));
     }
   }
 

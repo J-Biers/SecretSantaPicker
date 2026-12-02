@@ -57,3 +57,9 @@ export function promptDialog(message, { title = 'Enter a value', type = 'text', 
     return [h('button', { class: 'primary', onclick: ok }, okLabel), h('button', { class: 'ghost', onclick: () => finish(null) }, 'Cancel')];
   });
 }
+
+export function downloadBlob(filename, blob) {
+  const a = h('a', { href: URL.createObjectURL(blob), download: filename });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
